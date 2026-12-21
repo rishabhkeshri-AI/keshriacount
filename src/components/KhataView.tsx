@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Check, Plus, X } from 'lucide-react';
+import { Check, Plus, Trash2, X } from 'lucide-react';
 import type { KhataParty } from '../types/store';
 import { formatDateShort, formatINR, todayISO } from '../utils/finance';
 
@@ -7,12 +7,14 @@ interface KhataViewProps {
   parties: KhataParty[];
   onSettleBalance: (partyId: string, amountPaid: number) => void;
   onAddParty: (party: KhataParty) => void;
+  onRequestDeleteParty: (party: KhataParty) => void;
 }
 
 export function KhataView({
   parties,
   onSettleBalance,
   onAddParty,
+  onRequestDeleteParty,
 }: KhataViewProps) {
   const [roleTab, setRoleTab] = useState<'customer' | 'supplier'>('customer');
   const [showAdd, setShowAdd] = useState(false);
@@ -202,6 +204,14 @@ export function KhataView({
                       <span>Settle</span>
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => onRequestDeleteParty(party)}
+                    aria-label={`Delete ${party.name}`}
+                    className="p-2 rounded-lg text-[#7a7265] hover:bg-[#991b1b]/10 hover:text-[#991b1b] transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
             ))

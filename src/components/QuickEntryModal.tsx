@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
 import type {
   PaymentMode,
@@ -44,6 +44,31 @@ export function QuickEntryModal({
   const [customerPhone, setCustomerPhone] = useState('');
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    if (!open) return;
+    setTxType(defaultType);
+    setDate(todayISO());
+    setError('');
+    if (defaultType === 'personal_expense') {
+      setCategory('personal');
+      setGstRate('0');
+    } else if (defaultType === 'shop_expense') {
+      setCategory('shop_overhead');
+      setGstRate('0');
+    } else if (defaultType === 'savings' || defaultType === 'savings_withdrawal') {
+      setCategory('savings');
+      setGstRate('0');
+      setItemName(
+        defaultType === 'savings' ? 'Daily Savings' : 'Savings Withdrawal'
+      );
+      setQuantity('1');
+    } else {
+      setCategory('sarees');
+      setGstRate('5');
+      setItemName('');
+    }
+  }, [open, defaultType]);
+
   if (!open) return null;
 
   const handleTypeChange = (next: TransactionType) => {
@@ -54,7 +79,17 @@ export function QuickEntryModal({
     } else if (next === 'shop_expense') {
       setCategory('shop_overhead');
       setGstRate('0');
-    } else if (category === 'personal' || category === 'shop_overhead') {
+    } else if (next === 'savings' || next === 'savings_withdrawal') {
+      setCategory('savings');
+      setGstRate('0');
+      if (!itemName.trim()) {
+        setItemName(next === 'savings' ? 'Daily Savings' : 'Savings Withdrawal');
+      }
+    } else if (
+      category === 'personal' ||
+      category === 'shop_overhead' ||
+      category === 'savings'
+    ) {
       setCategory('sarees');
       setGstRate('5');
     }
@@ -155,6 +190,8 @@ export function QuickEntryModal({
                 <option value="purchase">Wholesale Purchase</option>
                 <option value="shop_expense">Shop Expense</option>
                 <option value="personal_expense">Personal / Home Expense</option>
+                <option value="savings">Savings Deposit (Bachat)</option>
+                <option value="savings_withdrawal">Savings Withdrawal</option>
                 <option value="udhar_payment">Udhar Payment Received</option>
               </select>
             </label>

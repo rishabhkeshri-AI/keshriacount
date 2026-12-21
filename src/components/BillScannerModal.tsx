@@ -131,10 +131,10 @@ export function BillScannerModal({
           name: String(it.name || 'Stock Item'),
           company: String(it.company || ''),
           category: (STORE_CATEGORIES.includes(
-            it.category as Exclude<StoreCategory, 'personal' | 'shop_overhead'>
+            it.category as Exclude<StoreCategory, 'personal' | 'shop_overhead' | 'savings'>
           )
             ? it.category
-            : 'sarees') as Exclude<StoreCategory, 'personal' | 'shop_overhead'>,
+            : 'sarees') as Exclude<StoreCategory, 'personal' | 'shop_overhead' | 'savings'>,
           subType: String(it.subType || 'Wholesale'),
           unit: (['pcs', 'metres', 'sets'].includes(String(it.unit))
             ? it.unit
@@ -457,7 +457,7 @@ export function BillScannerModal({
                                     updateItem(item.id, {
                                       category: e.target.value as Exclude<
                                         StoreCategory,
-                                        'personal' | 'shop_overhead'
+                                        'personal' | 'shop_overhead' | 'savings'
                                       >,
                                     })
                                   }

@@ -37,6 +37,7 @@ const storeContextSchema = z
         shopExpenses: z.number(),
         netProfit: z.number(),
         personalExpenses: z.number(),
+        totalSavings: z.number().optional(),
         netGstPayable: z.number(),
         cashCollected: z.number(),
         upiCollected: z.number(),
@@ -183,12 +184,21 @@ const AI_COMMAND_RESPONSE_SCHEMA = {
               'navigate_view',
               'delete_last_transaction',
               'delete_transaction_by_query',
+              'delete_stock_item_by_query',
               'download_pdf_backup',
             ],
           },
           txType: {
             type: 'string',
-            enum: ['sale', 'purchase', 'shop_expense', 'personal_expense', 'udhar_payment'],
+            enum: [
+              'sale',
+              'purchase',
+              'shop_expense',
+              'personal_expense',
+              'udhar_payment',
+              'savings',
+              'savings_withdrawal',
+            ],
           },
           category: {
             type: 'string',
@@ -201,6 +211,7 @@ const AI_COMMAND_RESPONSE_SCHEMA = {
               'fabric_metre',
               'personal',
               'shop_overhead',
+              'savings',
             ],
           },
           itemName: { type: 'string' },
@@ -239,7 +250,7 @@ const AI_COMMAND_RESPONSE_SCHEMA = {
           query: { type: 'string' },
           view: {
             type: 'string',
-            enum: ['overview', 'spreadsheet', 'pnl', 'inventory', 'personal', 'khata', 'settings'],
+            enum: ['overview', 'spreadsheet', 'pnl', 'inventory', 'savings', 'personal', 'khata', 'settings'],
           },
         },
         required: ['type'],
@@ -333,10 +344,11 @@ function buildAccountantSystemInstruction(refDate: string, languageHint: string)
     'MANDATORY: add_transaction for sale or purchase auto-updates matching inventory stock and credit khata — NEVER emit a duplicate update_stock for that same item unless user explicitly asks to set an exact stock count or edit its price/reorder/shelf/company.',
     'Use update_stock to add new SKUs (with company, category, unit, costPrice, sellingPrice, reorderLevel, supplier, shelfLocation), adjust stock directly (+ or -), set exact counts, or update prices.',
     'Separate personal/home expenses (ration, grocery, school fees, medical, travel, ghar ka kharch) as txType: "personal_expense" / category: "personal". Shop overheads (bijli/electricity, staff salary, rent/kiraya, freight/bhaada, packaging) as txType: "shop_expense" / category: "shop_overhead".',
+    'SAVINGS / BACHAT: When the user says they saved money (e.g. "I saved 5000 today", "Aaj 5000 rupaye bachat mein daal do", "Move 3000 to savings"), emit add_transaction with txType: "savings", category: "savings", itemName: descriptive label like "Daily Savings", amount: value, paymentMode: "cash" or mentioned mode. When withdrawing from savings, use txType: "savings_withdrawal", category: "savings".',
     'When asked to create a spreadsheet (sheet banao, GST sheet, reorder list, margin report, udhar sheet, company stock sheet), emit create_spreadsheet populated with REAL calculated rows from the Store Snapshot.',
-    'When asked to undo the last entry emit delete_last_transaction. When asked to delete a specific entry by name/party emit delete_transaction_by_query with query.',
+    'DELETING: When asked to undo the last entry emit delete_last_transaction. When asked to delete a specific accounting/savings/expense entry by item/party/company emit delete_transaction_by_query with query. When asked to delete a stock/inventory item (e.g. "delete Banarasi silk saree from stock", "remove Georgette saree"), emit delete_stock_item_by_query with query.',
     'When asked to download the database PDF backup, emit download_pdf_backup.',
-    'When asked to open or view any section (overview, spreadsheet, pnl, inventory, personal, khata, settings), emit navigate_view and summarize the exact numbers from Store Snapshot.',
+    'When asked to open or view any section (overview, spreadsheet, pnl, inventory, savings, personal, khata, settings), emit navigate_view and summarize the exact numbers from Store Snapshot.',
     'Keep replyText crisp (1-2 short spoken-friendly sentences) in the SAME language the user spoke or typed. Never mention JSON or internal action names.',
     `Date: ${refDate}. Language hint: ${languageHint}.`,
   ].join(' ');
@@ -358,7 +370,9 @@ function normalizeStructuredActions(rawActions: RawAction[]): unknown[] {
               ? 'personal'
               : a.txType === 'shop_expense'
                 ? 'shop_overhead'
-                : 'sarees'),
+                : a.txType === 'savings' || a.txType === 'savings_withdrawal'
+                  ? 'savings'
+                  : 'sarees'),
           itemName: a.itemName,
           company: a.company,
           quantity: typeof a.quantity === 'number' && a.quantity > 0 ? a.quantity : 1,
@@ -385,7 +399,10 @@ function normalizeStructuredActions(rawActions: RawAction[]): unknown[] {
           costPrice: typeof a.costPrice === 'number' ? a.costPrice : undefined,
           sellingPrice: typeof a.sellingPrice === 'number' ? a.sellingPrice : undefined,
           category:
-            a.category && a.category !== 'personal' && a.category !== 'shop_overhead'
+            a.category &&
+            a.category !== 'personal' &&
+            a.category !== 'shop_overhead' &&
+            a.category !== 'savings'
               ? a.category
               : undefined,
           unit: a.unit,
@@ -470,6 +487,11 @@ function normalizeStructuredActions(rawActions: RawAction[]): unknown[] {
     } else if (a.type === 'delete_transaction_by_query' && a.query) {
       normalized.push({
         type: 'delete_transaction_by_query',
+        payload: { query: a.query },
+      });
+    } else if (a.type === 'delete_stock_item_by_query' && a.query) {
+      normalized.push({
+        type: 'delete_stock_item_by_query',
         payload: { query: a.query },
       });
     } else if (a.type === 'download_pdf_backup') {

@@ -76,6 +76,8 @@ export function calculatePnLSummary(
   let estimatedCogs = 0;
   let shopExpenses = 0;
   let personalExpenses = 0;
+  let savingsDeposits = 0;
+  let savingsWithdrawals = 0;
   let gstCollected = 0;
   let gstPaid = 0;
   let cashCollected = 0;
@@ -110,6 +112,10 @@ export function calculatePnLSummary(
       gstPaid += gstPortion;
     } else if (tx.type === 'personal_expense') {
       personalExpenses += amount;
+    } else if (tx.type === 'savings') {
+      savingsDeposits += amount;
+    } else if (tx.type === 'savings_withdrawal') {
+      savingsWithdrawals += amount;
     } else if (tx.type === 'udhar_payment') {
       udharCollected += amount;
       if (tx.paymentMode === 'cash') cashCollected += amount;
@@ -134,6 +140,9 @@ export function calculatePnLSummary(
     netProfit: Math.round(netProfit),
     netMarginPct: Number(netMarginPct.toFixed(1)),
     personalExpenses: Math.round(personalExpenses),
+    totalSavings: Math.round(savingsDeposits - savingsWithdrawals),
+    savingsDeposits: Math.round(savingsDeposits),
+    savingsWithdrawals: Math.round(savingsWithdrawals),
     gstCollected: Math.round(gstCollected),
     gstPaid: Math.round(gstPaid),
     netGstPayable: Math.round(Math.max(0, gstCollected - gstPaid)),
@@ -207,9 +216,11 @@ export interface MarketSeriesPoint {
   expenses: number;
   netProfit: number;
   personal: number;
+  savings: number;
   dailySales: number;
   dailyNetProfit: number;
   dailyPersonal: number;
+  dailySavings: number;
 }
 
 /**
@@ -221,7 +232,7 @@ export function calculateMarketSeries(
 ): MarketSeriesPoint[] {
   const byDate = new Map<
     string,
-    { sales: number; cogs: number; expenses: number; personal: number }
+    { sales: number; cogs: number; expenses: number; personal: number; savingsNet: number }
   >();
 
   for (const tx of transactions) {
@@ -231,6 +242,7 @@ export function calculateMarketSeries(
       cogs: 0,
       expenses: 0,
       personal: 0,
+      savingsNet: 0,
     };
     const amount = Number.isFinite(tx.amount) ? tx.amount : 0;
     if (tx.type === 'sale') {
@@ -243,6 +255,10 @@ export function calculateMarketSeries(
       bucket.expenses += amount;
     } else if (tx.type === 'personal_expense') {
       bucket.personal += amount;
+    } else if (tx.type === 'savings') {
+      bucket.savingsNet += amount;
+    } else if (tx.type === 'savings_withdrawal') {
+      bucket.savingsNet -= amount;
     }
     byDate.set(tx.date, bucket);
   }
@@ -251,6 +267,7 @@ export function calculateMarketSeries(
   let runCogs = 0;
   let runExpenses = 0;
   let runPersonal = 0;
+  let runSavings = 0;
   let prevMonth = '';
 
   return Array.from(byDate.entries())
@@ -260,6 +277,7 @@ export function calculateMarketSeries(
       runCogs += v.cogs;
       runExpenses += v.expenses;
       runPersonal += v.personal;
+      runSavings += v.savingsNet;
 
       const d = new Date(`${date}T00:00:00`);
       const monthKey = date.slice(0, 7);
@@ -288,9 +306,11 @@ export function calculateMarketSeries(
         expenses: Math.round(runExpenses),
         netProfit: Math.round(runSales - runCogs - runExpenses),
         personal: Math.round(runPersonal),
+        savings: Math.round(runSavings),
         dailySales: Math.round(v.sales),
         dailyNetProfit,
         dailyPersonal: Math.round(v.personal),
+        dailySavings: Math.round(v.savingsNet),
       };
     });
 }
@@ -497,7 +517,11 @@ export function recordTransactionWithStockSync(
           ? 'Personal Expense'
           : finalTx.type === 'shop_expense'
             ? 'Shop Expense'
-            : 'Udhar Payment';
+            : finalTx.type === 'savings'
+              ? 'Savings Added'
+              : finalTx.type === 'savings_withdrawal'
+                ? 'Savings Withdrawal'
+                : 'Udhar Payment';
 
   const stockNote = adjustedItem
     ? ` · Stock ${adjustedItem.name} → ${adjustedItem.quantity} ${adjustedItem.unit}`
@@ -730,10 +754,20 @@ export function applyAiActionsToState(
           unit: p.unit || 'pcs',
           unitPrice,
           costPrice: p.costPrice,
-          gstRate: p.gstRate ?? (p.txType === 'personal_expense' ? 0 : 5),
+          gstRate:
+            p.gstRate ??
+            (p.txType === 'personal_expense' ||
+            p.txType === 'savings' ||
+            p.txType === 'savings_withdrawal'
+              ? 0
+              : 5),
           amount: computedAmount,
           paymentMode: p.paymentMode || 'cash',
-          partyName: p.partyName?.trim() || 'Walk-in Customer',
+          partyName:
+            p.partyName?.trim() ||
+            (p.txType === 'savings' || p.txType === 'savings_withdrawal'
+              ? 'Shop Savings'
+              : 'Walk-in Customer'),
           customerAddress: p.customerAddress?.trim(),
           customerPhone: p.customerPhone?.trim(),
           invoiceNo:
@@ -967,6 +1001,33 @@ export function applyAiActionsToState(
               transactions: state.transactions.filter((_, i) => i !== idx),
             };
             summaries.push(`Deleted entry: ${removed.itemName}`);
+          } else {
+            // If user said "delete <stock item name>", check stock inventory too
+            const sIdx = findMatchingInventoryIndex(state.inventory, q);
+            if (sIdx >= 0) {
+              const removedStock = state.inventory[sIdx];
+              state = {
+                ...state,
+                inventory: state.inventory.filter((_, i) => i !== sIdx),
+              };
+              summaries.push(`Deleted stock item: ${removedStock.name}`);
+            }
+          }
+        }
+        break;
+      }
+
+      case 'delete_stock_item_by_query': {
+        const q = action.payload.query.trim().toLowerCase();
+        if (q) {
+          const idx = findMatchingInventoryIndex(state.inventory, q);
+          if (idx >= 0) {
+            const removed = state.inventory[idx];
+            state = {
+              ...state,
+              inventory: state.inventory.filter((_, i) => i !== idx),
+            };
+            summaries.push(`Deleted stock item: ${removed.name}`);
           }
         }
         break;

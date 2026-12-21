@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Camera, Minus, Plus, Search, X } from 'lucide-react';
+import { Camera, Minus, Plus, Search, Trash2, X } from 'lucide-react';
 import type { InventoryItem, StockUnit, StoreCategory } from '../types/store';
 import { CATEGORY_LABELS, STORE_CATEGORIES } from '../types/store';
 import { calculateInventoryValuation, formatINR } from '../utils/finance';
@@ -9,6 +9,7 @@ interface InventoryViewProps {
   onAdjustQuantity: (itemId: string, delta: number) => void;
   onSetQuantity: (itemId: string, quantity: number) => void;
   onAddItem: (item: InventoryItem) => void;
+  onRequestDeleteItem: (item: InventoryItem) => void;
   onOpenBillScanner: () => void;
 }
 
@@ -17,6 +18,7 @@ export function InventoryView({
   onAdjustQuantity,
   onSetQuantity,
   onAddItem,
+  onRequestDeleteItem,
   onOpenBillScanner,
 }: InventoryViewProps) {
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
@@ -28,7 +30,7 @@ export function InventoryView({
   const [name, setName] = useState('');
   const [company, setCompany] = useState('');
   const [category, setCategory] =
-    useState<Exclude<StoreCategory, 'personal' | 'shop_overhead'>>('sarees');
+    useState<Exclude<StoreCategory, 'personal' | 'shop_overhead' | 'savings'>>('sarees');
   const [unit, setUnit] = useState<StockUnit>('pcs');
   const [quantity, setQuantity] = useState('10');
   const [reorderLevel, setReorderLevel] = useState('5');
@@ -211,12 +213,20 @@ export function InventoryView({
                 <th className="py-2.5 px-4 font-medium">Shelf & Supplier</th>
                 <th className="py-2.5 px-4 font-medium text-right">Cost</th>
                 <th className="py-2.5 px-4 font-medium text-right">Sell</th>
-                <th className="py-2.5 px-5 font-medium text-center">Stock & Quick Edit</th>
+                <th className="py-2.5 px-4 font-medium text-center">Stock & Quick Edit</th>
+                <th className="py-2.5 px-4 font-medium text-center">Delete</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#ece3d2]">
-              {filtered.map((item) => {
-                const isLow = item.quantity <= item.reorderLevel;
+              {filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="py-10 text-center text-[#7a7265]">
+                    No stock items found.
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((item) => {
+                  const isLow = item.quantity <= item.reorderLevel;
                 return (
                   <tr key={item.id} className="hover:bg-[#f5efe3]/60">
                     <td className="py-3 px-5">
@@ -305,9 +315,20 @@ export function InventoryView({
                         </div>
                       )}
                     </td>
+                    <td className="py-3 px-4 text-center">
+                      <button
+                        type="button"
+                        onClick={() => onRequestDeleteItem(item)}
+                        aria-label={`Delete stock item ${item.name}`}
+                        className="p-1.5 rounded text-[#7a7265] hover:bg-[#991b1b]/10 hover:text-[#991b1b] transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </td>
                   </tr>
                 );
-              })}
+              })
+              )}
             </tbody>
           </table>
         </div>
@@ -368,7 +389,10 @@ export function InventoryView({
                     value={category}
                     onChange={(e) =>
                       setCategory(
-                        e.target.value as Exclude<StoreCategory, 'personal' | 'shop_overhead'>
+                        e.target.value as Exclude<
+                          StoreCategory,
+                          'personal' | 'shop_overhead' | 'savings'
+                        >
                       )
                     }
                     className="mt-1 w-full rounded-lg border border-[#d6c7ac] bg-[#fffdf9] px-3 py-2 text-[13px]"

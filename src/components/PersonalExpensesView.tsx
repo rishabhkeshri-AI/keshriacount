@@ -11,13 +11,13 @@ import { MarketLineChart } from './MarketLineChart';
 interface PersonalExpensesViewProps {
   transactions: TransactionRecord[];
   onOpenAddPersonal: () => void;
-  onDeleteTransaction: (id: string) => void;
+  onRequestDeleteTransaction: (tx: TransactionRecord) => void;
 }
 
 export function PersonalExpensesView({
   transactions,
   onOpenAddPersonal,
-  onDeleteTransaction,
+  onRequestDeleteTransaction,
 }: PersonalExpensesViewProps) {
   const personalList = useMemo(
     () => transactions.filter((t) => t.type === 'personal_expense'),
@@ -130,9 +130,9 @@ export function PersonalExpensesView({
                     <td className="py-3 px-4 text-center">
                       <button
                         type="button"
-                        onClick={() => onDeleteTransaction(tx.id)}
+                        onClick={() => onRequestDeleteTransaction(tx)}
                         aria-label={`Delete ${tx.itemName}`}
-                        className="p-1 text-[#7a7265] hover:text-[#991b1b] cursor-pointer"
+                        className="p-1.5 rounded text-[#7a7265] hover:bg-[#991b1b]/10 hover:text-[#991b1b] cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>

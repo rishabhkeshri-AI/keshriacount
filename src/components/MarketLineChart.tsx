@@ -10,7 +10,7 @@ import {
 } from 'recharts';
 import { formatINR, type MarketSeriesPoint } from '../utils/finance';
 
-export type MarketLineKey = 'netProfit' | 'sales' | 'expenses' | 'personal';
+export type MarketLineKey = 'netProfit' | 'sales' | 'expenses' | 'personal' | 'savings';
 
 export interface MarketLineSeriesConfig {
   key: MarketLineKey;
@@ -101,6 +101,10 @@ export function MarketLineChart({
   const latestPoint = data[data.length - 1];
   const latestValue = latestPoint ? latestPoint[activeKey] : 0;
 
+  const allZero = data.every((point) =>
+    series.every((s) => Number(point[s.key] ?? 0) === 0),
+  );
+
   return (
     <div
       className="w-full rounded-md border border-[#d6dae1] bg-[#f3f5f8] p-2 sm:p-3"
@@ -109,7 +113,7 @@ export function MarketLineChart({
       <ResponsiveContainer width="100%" height="100%">
         <LineChart
           data={data}
-          margin={{ top: 14, right: 14, left: 16, bottom: 8 }}
+          margin={{ top: 14, right: 14, left: 16, bottom: 14 }}
         >
           <CartesianGrid
             stroke="#d8dde6"
@@ -133,7 +137,8 @@ export function MarketLineChart({
 
           <YAxis
             orientation="right"
-            domain={['auto', 'auto']}
+            domain={allZero ? [0, 1000] : ['auto', 'auto']}
+            ticks={allZero ? [0, 250, 500, 750, 1000] : undefined}
             tickFormatter={formatAxisTick}
             tick={{
               fill: '#334155',

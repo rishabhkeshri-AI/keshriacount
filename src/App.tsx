@@ -10,6 +10,8 @@ import { PersonalExpensesView } from './components/PersonalExpensesView';
 import { KhataView } from './components/KhataView';
 import { QuickEntryModal } from './components/QuickEntryModal';
 import { BillScannerModal } from './components/BillScannerModal';
+import { ConfirmDeleteModal } from './components/ConfirmDeleteModal';
+import { SavingsView } from './components/SavingsView';
 import { SettingsView } from './components/SettingsView';
 import { OfflineBanner } from './components/OfflineBanner';
 import { PWAInstallButton } from './components/PWAInstallButton';
@@ -50,6 +52,7 @@ const VIEW_TITLES: Record<AppView, string> = {
   spreadsheet: 'Spreadsheets & Ledger',
   pnl: 'Profit & Loss',
   inventory: 'Stock Inventory',
+  savings: 'Savings & Bachat',
   personal: 'Personal Expenses',
   khata: 'Khata & Udhar',
   settings: 'Settings & PDF Backup',
@@ -106,6 +109,11 @@ function KeshriSyntheticsWorkspace() {
   const [manualModalOpen, setManualModalOpen] = useState(false);
   const [manualDefaultType, setManualDefaultType] = useState<TransactionType>('sale');
   const [billScannerOpen, setBillScannerOpen] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<{
+    itemLabel: string;
+    description?: string;
+    onConfirm: () => void;
+  } | null>(null);
 
   // Backup Settings & Auto PDF Download State
   const [backupSettings, setBackupSettings] = useState<BackupSettings>(() =>
@@ -213,6 +221,7 @@ function KeshriSyntheticsWorkspace() {
         shopExpenses: currPnL.shopExpenses,
         netProfit: currPnL.netProfit,
         personalExpenses: currPnL.personalExpenses,
+        totalSavings: currPnL.totalSavings,
         netGstPayable: currPnL.netGstPayable,
         cashCollected: currPnL.cashCollected,
         upiCollected: currPnL.upiCollected,
@@ -661,6 +670,67 @@ function KeshriSyntheticsWorkspace() {
     showToast('Entry removed');
   };
 
+  const handleDeleteInventoryItem = (id: string) => {
+    commitState((prev) => ({
+      ...prev,
+      inventory: prev.inventory.filter((item) => item.id !== id),
+    }));
+    showToast('Stock item deleted');
+  };
+
+  const handleDeleteKhataParty = (id: string) => {
+    commitState((prev) => ({
+      ...prev,
+      khata: prev.khata.filter((p) => p.id !== id),
+    }));
+    showToast('Khata account deleted');
+  };
+
+  const requestDeleteTransaction = (tx: TransactionRecord) => {
+    setPendingDelete({
+      itemLabel: tx.itemName,
+      description: 'This accounting entry will be permanently removed from your ledger.',
+      onConfirm: () => {
+        handleDeleteTransaction(tx.id);
+        setPendingDelete(null);
+      },
+    });
+  };
+
+  const requestDeleteInventoryItem = (item: InventoryItem) => {
+    setPendingDelete({
+      itemLabel: item.name,
+      description: `This removes ${item.quantity} ${item.unit} from your stock inventory.`,
+      onConfirm: () => {
+        handleDeleteInventoryItem(item.id);
+        setPendingDelete(null);
+      },
+    });
+  };
+
+  const requestDeleteKhataParty = (party: KhataParty) => {
+    setPendingDelete({
+      itemLabel: party.name,
+      description: 'This party account will be removed from your Khata & Udhar register.',
+      onConfirm: () => {
+        handleDeleteKhataParty(party.id);
+        setPendingDelete(null);
+      },
+    });
+  };
+
+  const requestDeleteSheet = (sheet: { id: string; title: string }, onAfter: () => void) => {
+    setPendingDelete({
+      itemLabel: sheet.title,
+      description: 'This custom spreadsheet and all its rows will be deleted.',
+      onConfirm: () => {
+        handleDeleteSheet(sheet.id);
+        onAfter();
+        setPendingDelete(null);
+      },
+    });
+  };
+
   const handleAdjustInventory = (itemId: string, delta: number) => {
     commitState((prev) => ({
       ...prev,
@@ -870,6 +940,7 @@ function KeshriSyntheticsWorkspace() {
               onRunSpokenCommand={(text, lang) => executeSpokenCommand(text, lang)}
               onNavigate={setActiveView}
               onOpenManualEntry={() => openManualModal('sale')}
+              onRequestDeleteTransaction={requestDeleteTransaction}
             />
           )}
 
@@ -877,10 +948,10 @@ function KeshriSyntheticsWorkspace() {
             <SpreadsheetView
               transactions={state.transactions}
               sheets={state.sheets}
-              onDeleteTransaction={handleDeleteTransaction}
+              onRequestDeleteTransaction={requestDeleteTransaction}
               onUpdateSheetCell={handleUpdateSheetCell}
               onAddSheetRow={handleAddSheetRow}
-              onDeleteSheet={handleDeleteSheet}
+              onRequestDeleteSheet={requestDeleteSheet}
               onOpenManualEntry={() => openManualModal('sale')}
               onAskVoiceSpreadsheet={() =>
                 executeSpokenCommand(
@@ -901,7 +972,18 @@ function KeshriSyntheticsWorkspace() {
               onAdjustQuantity={handleAdjustInventory}
               onSetQuantity={handleSetInventoryQuantity}
               onAddItem={handleAddInventoryItem}
+              onRequestDeleteItem={requestDeleteInventoryItem}
               onOpenBillScanner={() => setBillScannerOpen(true)}
+            />
+          )}
+
+          {activeView === 'savings' && (
+            <SavingsView
+              transactions={state.transactions}
+              pnl={pnl}
+              onAddSavings={() => openManualModal('savings')}
+              onWithdrawSavings={() => openManualModal('savings_withdrawal')}
+              onRequestDeleteTransaction={requestDeleteTransaction}
             />
           )}
 
@@ -909,7 +991,7 @@ function KeshriSyntheticsWorkspace() {
             <PersonalExpensesView
               transactions={state.transactions}
               onOpenAddPersonal={() => openManualModal('personal_expense')}
-              onDeleteTransaction={handleDeleteTransaction}
+              onRequestDeleteTransaction={requestDeleteTransaction}
             />
           )}
 
@@ -918,6 +1000,7 @@ function KeshriSyntheticsWorkspace() {
               parties={state.khata}
               onSettleBalance={handleSettleKhata}
               onAddParty={handleAddKhataParty}
+              onRequestDeleteParty={requestDeleteKhataParty}
             />
           )}
 
@@ -982,6 +1065,15 @@ function KeshriSyntheticsWorkspace() {
         open={billScannerOpen}
         onClose={() => setBillScannerOpen(false)}
         onInstallBill={handleInstallBill}
+      />
+
+      <ConfirmDeleteModal
+        open={pendingDelete !== null}
+        title="Are you sure about it?"
+        itemLabel={pendingDelete?.itemLabel || ''}
+        description={pendingDelete?.description}
+        onConfirm={() => pendingDelete?.onConfirm()}
+        onCancel={() => setPendingDelete(null)}
       />
     </div>
   );

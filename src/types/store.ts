@@ -3,6 +3,7 @@ export type AppView =
   | 'spreadsheet'
   | 'pnl'
   | 'inventory'
+  | 'savings'
   | 'personal'
   | 'khata'
   | 'settings';
@@ -15,14 +16,17 @@ export type StoreCategory =
   | 'essentials'
   | 'fabric_metre'
   | 'personal'
-  | 'shop_overhead';
+  | 'shop_overhead'
+  | 'savings';
 
 export type TransactionType =
   | 'sale'
   | 'purchase'
   | 'shop_expense'
   | 'personal_expense'
-  | 'udhar_payment';
+  | 'udhar_payment'
+  | 'savings'
+  | 'savings_withdrawal';
 
 export type PaymentMode = 'cash' | 'upi' | 'bank' | 'card' | 'credit';
 
@@ -59,7 +63,7 @@ export interface InventoryItem {
   sku: string;
   name: string;
   company?: string;
-  category: Exclude<StoreCategory, 'personal' | 'shop_overhead'>;
+  category: Exclude<StoreCategory, 'personal' | 'shop_overhead' | 'savings'>;
   subType: string;
   unit: StockUnit;
   quantity: number;
@@ -117,7 +121,7 @@ export interface BillScanItem {
   selected: boolean;
   name: string;
   company: string;
-  category: Exclude<StoreCategory, 'personal' | 'shop_overhead'>;
+  category: Exclude<StoreCategory, 'personal' | 'shop_overhead' | 'savings'>;
   subType: string;
   unit: StockUnit;
   quantity: number;
@@ -167,7 +171,7 @@ export type AiAction =
         setQuantity?: number;
         costPrice?: number;
         sellingPrice?: number;
-        category?: Exclude<StoreCategory, 'personal' | 'shop_overhead'>;
+        category?: Exclude<StoreCategory, 'personal' | 'shop_overhead' | 'savings'>;
         unit?: StockUnit;
         supplier?: string;
         shelfLocation?: string;
@@ -228,6 +232,12 @@ export type AiAction =
       };
     }
   | {
+      type: 'delete_stock_item_by_query';
+      payload: {
+        query: string;
+      };
+    }
+  | {
       type: 'download_pdf_backup';
       payload?: Record<string, never>;
     };
@@ -249,6 +259,9 @@ export interface PnLSummary {
   netProfit: number;
   netMarginPct: number;
   personalExpenses: number;
+  totalSavings: number;
+  savingsDeposits: number;
+  savingsWithdrawals: number;
   gstCollected: number;
   gstPaid: number;
   netGstPayable: number;
@@ -270,7 +283,7 @@ export interface MonthlyPnLPoint {
 }
 
 export interface CategoryBreakdownPoint {
-  category: Exclude<StoreCategory, 'personal' | 'shop_overhead'>;
+  category: Exclude<StoreCategory, 'personal' | 'shop_overhead' | 'savings'>;
   label: string;
   sales: number;
   profit: number;
@@ -309,10 +322,11 @@ export const CATEGORY_LABELS: Record<StoreCategory, string> = {
   fabric_metre: 'Fabric by Metre',
   personal: 'Personal & Home',
   shop_overhead: 'Shop Overhead',
+  savings: 'Savings & Bachat',
 };
 
 export const STORE_CATEGORIES: Array<
-  Exclude<StoreCategory, 'personal' | 'shop_overhead'>
+  Exclude<StoreCategory, 'personal' | 'shop_overhead' | 'savings'>
 > = [
   'sarees',
   'suitings',

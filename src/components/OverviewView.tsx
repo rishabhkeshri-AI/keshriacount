@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import {
-  ArrowRight,
   Mic,
+  PiggyBank,
   Plus,
   Square,
+  Trash2,
   TrendingUp,
 } from 'lucide-react';
 import type {
@@ -37,34 +38,8 @@ interface OverviewViewProps {
   onRunSpokenCommand: (text: string, lang?: 'hi' | 'en') => void;
   onNavigate: (view: AppView) => void;
   onOpenManualEntry: () => void;
+  onRequestDeleteTransaction: (tx: TransactionRecord) => void;
 }
-
-const VOICE_PROMPTS: Array<{
-  title: string;
-  spoken: string;
-  lang: 'hi' | 'en';
-}> = [
-  {
-    title: 'Record Saree Sale',
-    spoken: 'Aaj 2 Banarasi Silk Saree 5300 rupaye mein UPI se biki',
-    lang: 'hi',
-  },
-  {
-    title: 'Log Personal Expense',
-    spoken: 'Ghar ke ration ka 1800 rupaye cash kharch likh do',
-    lang: 'hi',
-  },
-  {
-    title: 'Build Spreadsheet',
-    spoken: 'Make a spreadsheet of low stock cloth items with reorder cost',
-    lang: 'en',
-  },
-  {
-    title: 'Check Profit & Loss',
-    spoken: 'Show my profit and loss graph and tell me net profit',
-    lang: 'en',
-  },
-];
 
 export function OverviewView({
   pnl,
@@ -75,9 +50,9 @@ export function OverviewView({
   voicePhase,
   onStartRecording,
   onStopRecording,
-  onRunSpokenCommand,
   onNavigate,
   onOpenManualEntry,
+  onRequestDeleteTransaction,
 }: OverviewViewProps) {
   const isRecording = voicePhase === 'recording';
   const busy = voicePhase === 'transcribing' || voicePhase === 'thinking';
@@ -105,159 +80,128 @@ export function OverviewView({
   void monthlySeries;
 
   return (
-    <div className="space-y-8">
-      {/* Editorial Brand Header + Primary Voice Anchor */}
-      <section className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
-        <div className="xl:col-span-7 flex flex-col justify-between bg-[#f2eadc] border border-[#e2d7c3] rounded-xl p-5 sm:p-6">
-          <div className="space-y-2.5">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono-num text-[11px] tracking-[0.14em] uppercase text-[#7a7265]">
-              <span className="whitespace-nowrap">Simri Bakhtiyarpur · Saharsa</span>
-              <span aria-hidden="true" className="hidden sm:inline">·</span>
-              <span className="whitespace-nowrap">Voice Accounting Desk</span>
-            </div>
-            <h1 className="font-display text-[30px] sm:text-[38px] leading-[1.08] font-semibold text-[#0b0a08] [text-wrap:balance]">
-              Run the entire shop{' '}
-              <span className="italic text-[#5c1220]">by just speaking.</span>
-            </h1>
-            <p className="text-[14px] leading-relaxed text-[#4c453b] max-w-[60ch]">
-              Speak naturally in Hindi, Hinglish, or English. Record saree and suiting sales, generate spreadsheets, inspect Profit & Loss graphs, separate home expenses, and manage cloth stock without typing.
-            </p>
+    <div className="space-y-6">
+      {/* Compact Voice Accounting Desk Header */}
+      <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#f2eadc] border border-[#e2d7c3] rounded-xl px-4 py-3.5 sm:px-5 sm:py-4">
+        <div className="min-w-0">
+          <div className="font-mono-num text-[10px] tracking-[0.14em] uppercase text-[#7a7265]">
+            Voice Accounting Desk
           </div>
-
-          <div className="mt-5 flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={isRecording ? onStopRecording : onStartRecording}
-              className={`flex items-center gap-2.5 px-6 py-3 rounded-lg text-[14px] font-medium transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60 ${
-                isRecording
-                  ? 'bg-[#991b1b] text-[#faf7f1] hover:bg-[#7f1d1d]'
-                  : 'bg-[#5c1220] text-[#faf7f1] hover:bg-[#430c17]'
-              }`}
-            >
-              {isRecording ? (
-                <>
-                  <Square className="w-4 h-4 fill-current" />
-                  <span>Stop & Execute</span>
-                </>
-              ) : (
-                <>
-                  <Mic className="w-4 h-4 text-[#e8d5a8]" />
-                  <span>Start Speaking (Hindi / EN)</span>
-                </>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={onOpenManualEntry}
-              className="flex items-center gap-2 px-4 py-3 rounded-lg bg-[#faf7f1] border border-[#d6c7ac] text-[13.5px] font-medium text-[#0b0a08] hover:border-[#9a7b3f] transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <Plus className="w-4 h-4 text-[#5c1220]" />
-              <span>Add Entry</span>
-            </button>
-          </div>
+          <h1 className="font-display text-[21px] sm:text-[24px] leading-tight font-semibold text-[#0b0a08] mt-0.5">
+            Run the entire shop{' '}
+            <span className="italic text-[#5c1220]">by just speaking.</span>
+          </h1>
         </div>
 
-        {/* Spoken Prompt Shortcuts */}
-        <div className="xl:col-span-5 bg-[#faf7f1] border border-[#e2d7c3] rounded-xl p-6 flex flex-col justify-between">
-          <div>
-            <h2 className="font-display text-[20px] font-semibold text-[#0b0a08]">
-              Try a voice command
-            </h2>
-            <p className="text-[12.5px] text-[#7a7265] mt-1">
-              Click any spoken phrase below to test the AI accountant immediately.
-            </p>
-          </div>
-          <div className="mt-4 divide-y divide-[#e2d7c3]">
-            {VOICE_PROMPTS.map((item) => (
-              <button
-                key={item.title}
-                type="button"
-                disabled={busy || isRecording}
-                onClick={() => onRunSpokenCommand(item.spoken, item.lang)}
-                className="w-full py-3 flex items-center justify-between gap-3 text-left group cursor-pointer disabled:opacity-50"
-              >
-                <div className="min-w-0">
-                  <div className="text-[13px] font-semibold text-[#0b0a08] group-hover:text-[#5c1220] transition-colors">
-                    {item.title}
-                    <span className="ml-2 font-mono-num text-[10.5px] font-normal text-[#9a7b3f]">
-                      {item.lang === 'hi' ? 'Hindi' : 'English'}
-                    </span>
-                  </div>
-                  <div className="text-[12px] text-[#7a7265] truncate mt-0.5">
-                    “{item.spoken}”
-                  </div>
-                </div>
-                <ArrowRight className="w-4 h-4 text-[#9a7b3f] shrink-0 group-hover:translate-x-0.5 transition-transform" />
-              </button>
-            ))}
-          </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={isRecording ? onStopRecording : onStartRecording}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60 ${
+              isRecording
+                ? 'bg-[#991b1b] text-[#faf7f1] hover:bg-[#7f1d1d]'
+                : 'bg-[#5c1220] text-[#faf7f1] hover:bg-[#430c17]'
+            }`}
+          >
+            {isRecording ? (
+              <>
+                <Square className="w-3.5 h-3.5 fill-current" />
+                <span>Stop &amp; Execute</span>
+              </>
+            ) : (
+              <>
+                <Mic className="w-3.5 h-3.5 text-[#e8d5a8]" />
+                <span>Start Speaking</span>
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={onOpenManualEntry}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#faf7f1] border border-[#d6c7ac] text-[13px] font-medium text-[#0b0a08] hover:border-[#9a7b3f] transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <Plus className="w-3.5 h-3.5 text-[#5c1220]" />
+            <span>Add Entry</span>
+          </button>
         </div>
       </section>
 
-      {/* 4-Column KPI Row — Tabular Numerals & Clean Unboxed Metadata */}
+      {/* 5-Column KPI Row — Sales, Overall Profit, Savings, Stock Value, Personal Expenses */}
       <section
         aria-label="Key financial metrics"
-        className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 border border-[#e2d7c3] rounded-xl bg-[#faf7f1] divide-y sm:divide-y-0 sm:divide-x divide-[#e2d7c3]"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 border border-[#e2d7c3] rounded-xl bg-[#faf7f1] divide-y sm:divide-y-0 sm:divide-x divide-[#e2d7c3]"
       >
-        <div className="p-5">
-          <div className="font-mono-num text-[11px] uppercase tracking-[0.12em] text-[#7a7265]">
+        <div className="p-4 sm:p-5">
+          <div className="font-mono-num text-[10.5px] uppercase tracking-[0.12em] text-[#7a7265]">
             Total Sales
           </div>
-          <div className="font-mono-num text-[28px] font-semibold text-[#0b0a08] mt-1.5">
+          <div className="font-mono-num text-[24px] font-semibold text-[#0b0a08] mt-1.5">
             {formatINR(pnl.totalSales)}
           </div>
-          <div className="text-[12px] text-[#4c453b] mt-1.5 flex items-center gap-1.5">
-            <span>UPI {formatINR(pnl.upiCollected)}</span>
-            <span aria-hidden="true">·</span>
-            <span>Cash {formatINR(pnl.cashCollected)}</span>
+          <div className="text-[11.5px] text-[#4c453b] mt-1.5 truncate">
+            UPI {formatINR(pnl.upiCollected)} · Cash {formatINR(pnl.cashCollected)}
           </div>
         </div>
 
-        <div className="p-5">
-          <div className="font-mono-num text-[11px] uppercase tracking-[0.12em] text-[#7a7265]">
-            Net Shop Profit
+        <div className="p-4 sm:p-5">
+          <div className="font-mono-num text-[10.5px] uppercase tracking-[0.12em] text-[#7a7265]">
+            Overall Profit
           </div>
           <div
-            className={`font-mono-num text-[28px] font-semibold mt-1.5 ${
+            className={`font-mono-num text-[24px] font-semibold mt-1.5 ${
               pnl.netProfit >= 0 ? 'text-[#166534]' : 'text-[#991b1b]'
             }`}
           >
             {formatINR(pnl.netProfit)}
           </div>
-          <div className="text-[12px] text-[#4c453b] mt-1.5 flex items-center gap-1.5">
-            <TrendingUp className="w-3.5 h-3.5 text-[#166534]" />
+          <div className="text-[11.5px] text-[#4c453b] mt-1.5 flex items-center gap-1">
+            <TrendingUp className="w-3.5 h-3.5 text-[#166534] shrink-0" />
             <span>{pnl.netMarginPct}% net margin</span>
           </div>
         </div>
 
-        <div className="p-5">
-          <div className="font-mono-num text-[11px] uppercase tracking-[0.12em] text-[#7a7265]">
+        <button
+          type="button"
+          onClick={() => onNavigate('savings')}
+          className="p-4 sm:p-5 text-left hover:bg-[#f5efe3]/60 transition-colors cursor-pointer"
+        >
+          <div className="font-mono-num text-[10.5px] uppercase tracking-[0.12em] text-[#7a7265] flex items-center justify-between">
+            <span>Savings</span>
+            <PiggyBank className="w-3.5 h-3.5 text-[#2b4999]" />
+          </div>
+          <div className="font-mono-num text-[24px] font-semibold text-[#2b4999] mt-1.5">
+            {formatINR(pnl.totalSavings)}
+          </div>
+          <div className="text-[11.5px] text-[#4c453b] mt-1.5 truncate">
+            Tap to add or manage →
+          </div>
+        </button>
+
+        <div className="p-4 sm:p-5">
+          <div className="font-mono-num text-[10.5px] uppercase tracking-[0.12em] text-[#7a7265]">
             Stock Cost Value
           </div>
-          <div className="font-mono-num text-[28px] font-semibold text-[#0b0a08] mt-1.5">
+          <div className="font-mono-num text-[24px] font-semibold text-[#0b0a08] mt-1.5">
             {formatINR(inventoryVal.totalCostValue)}
           </div>
-          <div className="text-[12px] text-[#4c453b] mt-1.5 flex items-center gap-1.5">
-            <span>{inventoryVal.totalSkus} items</span>
-            <span aria-hidden="true">·</span>
+          <div className="text-[11.5px] text-[#4c453b] mt-1.5 truncate">
+            {inventoryVal.totalSkus} items ·{' '}
             <span className="text-[#5c1220] font-medium">
-              {inventoryVal.lowStockItems.length} low stock
+              {inventoryVal.lowStockItems.length} low
             </span>
           </div>
         </div>
 
-        <div className="p-5">
-          <div className="font-mono-num text-[11px] uppercase tracking-[0.12em] text-[#7a7265]">
+        <div className="p-4 sm:p-5">
+          <div className="font-mono-num text-[10.5px] uppercase tracking-[0.12em] text-[#7a7265]">
             Personal Expenses
           </div>
-          <div className="font-mono-num text-[28px] font-semibold text-[#5c1220] mt-1.5">
+          <div className="font-mono-num text-[24px] font-semibold text-[#5c1220] mt-1.5">
             {formatINR(pnl.personalExpenses)}
           </div>
-          <div className="text-[12px] text-[#4c453b] mt-1.5 flex items-center gap-1.5">
-            <span>Excluded from P&L</span>
-            <span aria-hidden="true">·</span>
-            <span>Udhar {formatINR(receivableTotal)}</span>
+          <div className="text-[11.5px] text-[#4c453b] mt-1.5 truncate">
+            Udhar {formatINR(receivableTotal)} · Separate
           </div>
         </div>
       </section>
@@ -410,59 +354,81 @@ export function OverviewView({
                 <th className="py-2.5 px-4 font-medium">Phone</th>
                 <th className="py-2.5 px-4 font-medium">Party</th>
                 <th className="py-2.5 px-4 font-medium">Payment</th>
-                <th className="py-2.5 px-5 font-medium text-right">Amount</th>
+                <th className="py-2.5 px-4 font-medium text-right">Amount</th>
+                <th className="py-2.5 px-4 font-medium text-center">Delete</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#ece3d2] text-[13px]">
-              {recentTransactions.slice(0, 7).map((tx) => {
-                const isIncome = tx.type === 'sale' || tx.type === 'udhar_payment';
-                return (
-                  <tr key={tx.id} className="hover:bg-[#f5efe3]/60 transition-colors">
-                    <td className="py-3 px-5 font-mono-num text-[12px] text-[#4c453b] whitespace-nowrap">
-                      {formatDateShort(tx.date)}
-                    </td>
-                    <td className="py-3 px-4 font-medium text-[#0b0a08]">
-                      <span>{tx.itemName}</span>
-                      {tx.source === 'voice' && (
-                        <span className="ml-2 font-mono-num text-[10.5px] text-[#9a7b3f] font-normal">
-                          Voice
-                        </span>
-                      )}
-                      {tx.source === 'bill_scan' && (
-                        <span className="ml-2 font-mono-num text-[10.5px] text-[#5c1220] font-normal">
-                          Bill Scan
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4 text-[#4c453b] whitespace-nowrap">
-                      {CATEGORY_LABELS[tx.category]}
-                    </td>
-                    <td className="py-3 px-4 text-[#4c453b] whitespace-nowrap">
-                      {tx.company || '—'}
-                    </td>
-                    <td className="py-3 px-4 text-[#4c453b] max-w-[200px] truncate" title={tx.customerAddress || ''}>
-                      {tx.customerAddress || '—'}
-                    </td>
-                    <td className="py-3 px-4 font-mono-num text-[12px] text-[#4c453b] whitespace-nowrap">
-                      {tx.customerPhone || '—'}
-                    </td>
-                    <td className="py-3 px-4 text-[#4c453b] whitespace-nowrap">
-                      {tx.partyName}
-                    </td>
-                    <td className="py-3 px-4 font-mono-num text-[11.5px] uppercase text-[#7a7265] whitespace-nowrap">
-                      {tx.paymentMode}
-                    </td>
-                    <td
-                      className={`py-3 px-5 font-mono-num font-medium text-right whitespace-nowrap ${
-                        isIncome ? 'text-[#166534]' : 'text-[#0b0a08]'
-                      }`}
-                    >
-                      {isIncome ? '+' : '-'}
-                      {formatINR(tx.amount)}
-                    </td>
-                  </tr>
-                );
-              })}
+              {recentTransactions.length === 0 ? (
+                <tr>
+                  <td colSpan={10} className="py-10 text-center text-[#7a7265]">
+                    No accounting entries recorded yet.
+                  </td>
+                </tr>
+              ) : (
+                recentTransactions.slice(0, 7).map((tx) => {
+                  const isIncome =
+                    tx.type === 'sale' ||
+                    tx.type === 'udhar_payment' ||
+                    tx.type === 'savings';
+                  return (
+                    <tr key={tx.id} className="hover:bg-[#f5efe3]/60 transition-colors">
+                      <td className="py-3 px-5 font-mono-num text-[12px] text-[#4c453b] whitespace-nowrap">
+                        {formatDateShort(tx.date)}
+                      </td>
+                      <td className="py-3 px-4 font-medium text-[#0b0a08]">
+                        <span>{tx.itemName}</span>
+                        {tx.source === 'voice' && (
+                          <span className="ml-2 font-mono-num text-[10.5px] text-[#9a7b3f] font-normal">
+                            Voice
+                          </span>
+                        )}
+                        {tx.source === 'bill_scan' && (
+                          <span className="ml-2 font-mono-num text-[10.5px] text-[#5c1220] font-normal">
+                            Bill Scan
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-[#4c453b] whitespace-nowrap">
+                        {CATEGORY_LABELS[tx.category]}
+                      </td>
+                      <td className="py-3 px-4 text-[#4c453b] whitespace-nowrap">
+                        {tx.company || '—'}
+                      </td>
+                      <td className="py-3 px-4 text-[#4c453b] max-w-[200px] truncate" title={tx.customerAddress || ''}>
+                        {tx.customerAddress || '—'}
+                      </td>
+                      <td className="py-3 px-4 font-mono-num text-[12px] text-[#4c453b] whitespace-nowrap">
+                        {tx.customerPhone || '—'}
+                      </td>
+                      <td className="py-3 px-4 text-[#4c453b] whitespace-nowrap">
+                        {tx.partyName}
+                      </td>
+                      <td className="py-3 px-4 font-mono-num text-[11.5px] uppercase text-[#7a7265] whitespace-nowrap">
+                        {tx.paymentMode}
+                      </td>
+                      <td
+                        className={`py-3 px-4 font-mono-num font-medium text-right whitespace-nowrap ${
+                          isIncome ? 'text-[#166534]' : 'text-[#0b0a08]'
+                        }`}
+                      >
+                        {isIncome ? '+' : '-'}
+                        {formatINR(tx.amount)}
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        <button
+                          type="button"
+                          onClick={() => onRequestDeleteTransaction(tx)}
+                          aria-label={`Delete ${tx.itemName}`}
+                          className="p-1.5 rounded text-[#7a7265] hover:bg-[#991b1b]/10 hover:text-[#991b1b] transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>

@@ -291,6 +291,56 @@ test('applyAiActionsToState handles delete_transaction_by_query and download_pdf
   assert.equal(res.shouldDownloadPdf, true);
 });
 
+test('savings stay separate from P&L and AI can delete stock items by query', () => {
+  const afterSave = applyAiActionsToState(
+    sampleState,
+    [
+      {
+        type: 'add_transaction',
+        payload: {
+          txType: 'savings',
+          category: 'savings',
+          itemName: 'Daily Savings',
+          quantity: 1,
+          unit: 'pcs',
+          unitPrice: 5000,
+          amount: 5000,
+          paymentMode: 'cash',
+        },
+      },
+      {
+        type: 'add_transaction',
+        payload: {
+          txType: 'savings_withdrawal',
+          category: 'savings',
+          itemName: 'Festival Withdrawal',
+          quantity: 1,
+          unit: 'pcs',
+          unitPrice: 1200,
+          amount: 1200,
+          paymentMode: 'cash',
+        },
+      },
+      {
+        type: 'delete_stock_item_by_query',
+        payload: { query: 'Banarasi Silk Saree' },
+      },
+    ],
+    'en'
+  );
+
+  const summary = calculatePnLSummary(afterSave.nextState.transactions);
+  assert.equal(summary.totalSavings, 3800);
+  assert.equal(summary.savingsDeposits, 5000);
+  assert.equal(summary.savingsWithdrawals, 1200);
+  // Shop net profit stays untouched by savings movements
+  assert.equal(summary.netProfit, 800);
+  assert.equal(
+    afterSave.nextState.inventory.some((i) => i.name.includes('Banarasi')),
+    false
+  );
+});
+
 test('calculateMonthlySeries and calculateCategoryBreakdown aggregate cleanly', () => {
   const series = calculateMonthlySeries(sampleState.transactions);
   assert.equal(series.length, 1);

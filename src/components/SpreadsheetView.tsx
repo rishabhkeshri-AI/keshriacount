@@ -11,7 +11,7 @@ import {
 interface SpreadsheetViewProps {
   transactions: TransactionRecord[];
   sheets: CustomSheet[];
-  onDeleteTransaction: (id: string) => void;
+  onRequestDeleteTransaction: (tx: TransactionRecord) => void;
   onUpdateSheetCell: (
     sheetId: string,
     rowIndex: number,
@@ -19,7 +19,7 @@ interface SpreadsheetViewProps {
     value: string
   ) => void;
   onAddSheetRow: (sheetId: string) => void;
-  onDeleteSheet: (sheetId: string) => void;
+  onRequestDeleteSheet: (sheet: CustomSheet, onAfterDelete: () => void) => void;
   onOpenManualEntry: () => void;
   onAskVoiceSpreadsheet: () => void;
 }
@@ -39,10 +39,10 @@ function downloadCsv(filename: string, csvText: string) {
 export function SpreadsheetView({
   transactions,
   sheets,
-  onDeleteTransaction,
+  onRequestDeleteTransaction,
   onUpdateSheetCell,
   onAddSheetRow,
-  onDeleteSheet,
+  onRequestDeleteSheet,
   onOpenManualEntry,
   onAskVoiceSpreadsheet,
 }: SpreadsheetViewProps) {
@@ -218,6 +218,8 @@ export function SpreadsheetView({
                 <option value="purchase">Purchases</option>
                 <option value="shop_expense">Shop Expenses</option>
                 <option value="personal_expense">Personal Expenses</option>
+                <option value="savings">Savings Added</option>
+                <option value="savings_withdrawal">Savings Withdrawn</option>
                 <option value="udhar_payment">Udhar Collected</option>
               </select>
             </div>
@@ -271,7 +273,10 @@ export function SpreadsheetView({
                   </tr>
                 ) : (
                   filteredTx.map((tx) => {
-                    const isIn = tx.type === 'sale' || tx.type === 'udhar_payment';
+                    const isIn =
+                      tx.type === 'sale' ||
+                      tx.type === 'udhar_payment' ||
+                      tx.type === 'savings';
                     return (
                       <tr key={tx.id} className="hover:bg-[#f5efe3]/60">
                         <td className="py-2.5 px-4 font-mono-num text-[12px] text-[#4c453b] whitespace-nowrap">
@@ -331,9 +336,9 @@ export function SpreadsheetView({
                         <td className="py-2.5 px-3 text-center no-print">
                           <button
                             type="button"
-                            onClick={() => onDeleteTransaction(tx.id)}
+                            onClick={() => onRequestDeleteTransaction(tx)}
                             aria-label={`Delete ${tx.itemName}`}
-                            className="p-1 text-[#7a7265] hover:text-[#991b1b] cursor-pointer"
+                            className="p-1.5 rounded text-[#7a7265] hover:bg-[#991b1b]/10 hover:text-[#991b1b] cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -393,12 +398,13 @@ export function SpreadsheetView({
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  onDeleteSheet(activeSheet.id);
-                  setSelectedTab('master-ledger');
-                }}
+                onClick={() =>
+                  onRequestDeleteSheet(activeSheet, () =>
+                    setSelectedTab('master-ledger')
+                  )
+                }
                 aria-label={`Delete spreadsheet ${activeSheet.title}`}
-                className="p-2 rounded-lg border border-[#d6c7ac] bg-[#faf7f1] text-[#7a7265] hover:text-[#991b1b] cursor-pointer"
+                className="p-2 rounded-lg border border-[#d6c7ac] bg-[#faf7f1] text-[#7a7265] hover:bg-[#991b1b]/10 hover:text-[#991b1b] cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
