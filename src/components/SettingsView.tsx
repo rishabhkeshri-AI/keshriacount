@@ -1,12 +1,16 @@
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import {
+  AlertTriangle,
   CalendarClock,
   Check,
   Download,
   FileDown,
+  Fingerprint,
   HardDrive,
   ShieldCheck,
+  Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import type { BackupSettings, StoreState } from '../types/store';
 import { getNextBackupDate } from '../utils/finance';
@@ -16,6 +20,7 @@ import {
   parseJsonBackupPayload,
   type StorageInfo,
 } from '../utils/localDb';
+import { verifyWithFingerprint } from '../utils/biometric';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface SettingsViewProps {
@@ -26,6 +31,7 @@ interface SettingsViewProps {
   onDownloadPdfNow: () => void;
   onImportState: (nextState: StoreState) => void;
   onRequestPersist: () => Promise<boolean>;
+  onEraseAllData: () => Promise<void>;
   onNotify: (msg: string) => void;
   stats: {
     transactions: number;
@@ -54,13 +60,29 @@ export function SettingsView({
   onDownloadPdfNow,
   onImportState,
   onRequestPersist,
+  onEraseAllData,
   onNotify,
   stats,
 }: SettingsViewProps) {
   const [downloadedNotice, setDownloadedNotice] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   const [requestingPersist, setRequestingPersist] = useState(false);
+  const [isErasing, setIsErasing] = useState(false);
+  const [checkingBiometric, setCheckingBiometric] = useState(false);
+  const [confirmStep, setConfirmStep] = useState<0 | 1 | 2>(0);
+  const [eraseNotice, setEraseNotice] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (confirmStep === 0) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isErasing) {
+        setConfirmStep(0);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [confirmStep, isErasing]);
 
   const nextBackup = getNextBackupDate(settings);
 
@@ -105,6 +127,38 @@ export function SettingsView({
       );
     } finally {
       setRequestingPersist(false);
+    }
+  };
+
+  const executeErase = async () => {
+    setIsErasing(true);
+    setEraseNotice(null);
+    try {
+      await onEraseAllData();
+      setConfirmStep(0);
+    } finally {
+      setIsErasing(false);
+    }
+  };
+
+  const handleEraseClick = async () => {
+    setEraseNotice(null);
+    setCheckingBiometric(true);
+    try {
+      const result = await verifyWithFingerprint(
+        'Erase all Shree Keshri Synthetics data'
+      );
+      if (result === 'verified') {
+        await executeErase();
+      } else if (result === 'cancelled') {
+        setEraseNotice('Fingerprint verification cancelled. Your data is safe.');
+        onNotify('Fingerprint cancelled — no data was erased.');
+      } else {
+        // Biometrics not available on this device/browser: require 2 confirmations
+        setConfirmStep(1);
+      }
+    } finally {
+      setCheckingBiometric(false);
     }
   };
 
@@ -399,6 +453,154 @@ export function SettingsView({
           </div>
         </div>
       </div>
+
+      {/* Danger Zone: Erase All On-Device Data */}
+      <div className="rounded-xl border border-[#9c1d18]/35 bg-[#faf7f1] p-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#9c1d18]/10 text-[#9c1d18]">
+              <Trash2 className="h-5 w-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-semibold text-[#9c1d18]">
+                Erase All Data
+              </h3>
+              <p className="mt-0.5 text-xs text-[#7a7265]">
+                Permanently deletes all entries, stock items, khata accounts, spreadsheets, voice history, and saved settings from this device. Asks for fingerprint permission first (or asks twice if fingerprint is unavailable).
+              </p>
+              {eraseNotice && (
+                <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-[#5c1220]">
+                  <Fingerprint className="h-3.5 w-3.5" />
+                  {eraseNotice}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              void handleEraseClick();
+            }}
+            disabled={checkingBiometric || isErasing}
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-[#9c1d18] bg-[#9c1d18] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#7d1511] transition-colors cursor-pointer disabled:opacity-60"
+          >
+            <Trash2 className="h-4 w-4" />
+            {checkingBiometric
+              ? 'Checking fingerprint...'
+              : isErasing
+                ? 'Erasing...'
+                : 'Erase All Data'}
+          </button>
+        </div>
+      </div>
+
+      {/* 2-Step Fallback Confirmation Modal (when fingerprint is unavailable) */}
+      {confirmStep > 0 && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="erase-confirm-title"
+          onClick={() => {
+            if (!isErasing) setConfirmStep(0);
+          }}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-[#e2d7c3] bg-[#faf7f1] p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#9c1d18]/10 text-[#9c1d18]">
+                  <AlertTriangle className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#9c1d18]">
+                    Confirmation {confirmStep} of 2
+                  </p>
+                  <h3
+                    id="erase-confirm-title"
+                    className="font-display text-xl text-[#0b0a08]"
+                  >
+                    {confirmStep === 1
+                      ? 'Erase all shop data?'
+                      : 'Are you absolutely sure?'}
+                  </h3>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                aria-label="Close confirmation dialog"
+                onClick={() => setConfirmStep(0)}
+                disabled={isErasing}
+                className="rounded-lg p-1.5 text-[#7a7265] hover:bg-[#e2d7c3]/40 hover:text-[#0b0a08] cursor-pointer disabled:opacity-50"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {confirmStep === 1 ? (
+              <div className="mt-4 space-y-3 text-sm text-[#4c453b]">
+                <p>
+                  Fingerprint verification is not available on this device or browser, so please confirm twice before deleting.
+                </p>
+                <div className="grid grid-cols-2 gap-2 rounded-xl border border-[#e2d7c3] bg-[#f2eadc]/50 p-3 font-mono text-xs text-[#0b0a08]">
+                  <div>{stats.transactions} Entries</div>
+                  <div>{stats.inventory} Stock SKUs</div>
+                  <div>{stats.khata} Khata Parties</div>
+                  <div>{stats.sheets} Spreadsheets</div>
+                </div>
+                <p className="text-xs text-[#7a7265]">
+                  Tip: Save a JSON or PDF backup first if you may want these records later.
+                </p>
+              </div>
+            ) : (
+              <div className="mt-4 space-y-2.5 text-sm text-[#4c453b]">
+                <p className="font-medium text-[#9c1d18]">
+                  Final warning: this cannot be undone.
+                </p>
+                <p>
+                  Tapping &ldquo;Yes, Erase Everything&rdquo; will permanently delete all records stored on this device and clear your voice history and settings.
+                </p>
+              </div>
+            )}
+
+            <div className="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => setConfirmStep(0)}
+                disabled={isErasing}
+                className="rounded-lg border border-[#d6c7ac] bg-white px-4 py-2.5 text-sm font-medium text-[#0b0a08] hover:border-[#5c1220] transition-colors cursor-pointer disabled:opacity-60"
+              >
+                Cancel (Keep Data)
+              </button>
+
+              {confirmStep === 1 ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmStep(2)}
+                  className="rounded-lg bg-[#9c1d18] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#7d1511] transition-colors cursor-pointer"
+                >
+                  Continue to Final Confirm
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void executeErase();
+                  }}
+                  disabled={isErasing}
+                  className="rounded-lg bg-[#9c1d18] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#7d1511] transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  {isErasing ? 'Erasing...' : 'Yes, Erase Everything'}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

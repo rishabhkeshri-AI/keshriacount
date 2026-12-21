@@ -63,13 +63,41 @@ export function BillScannerModal({
     }
     setError(null);
     setResult(null);
-    setMimeType(file.type || 'image/jpeg');
 
     const reader = new FileReader();
     reader.onload = () => {
       const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (!dataUrl) {
+        setError('Could not read the selected image file.');
+        return;
+      }
       setPreviewUrl(dataUrl);
-      setImageBase64(dataUrl);
+
+      const img = new Image();
+      img.onload = () => {
+        const maxSide = 1600;
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const targetW = Math.max(1, Math.round(img.width * scale));
+        const targetH = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          setMimeType(file.type || 'image/jpeg');
+          setImageBase64(dataUrl);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+        const compressedUrl = canvas.toDataURL('image/jpeg', 0.82);
+        setMimeType('image/jpeg');
+        setImageBase64(compressedUrl);
+      };
+      img.onerror = () => {
+        setMimeType(file.type || 'image/jpeg');
+        setImageBase64(dataUrl);
+      };
+      img.src = dataUrl;
     };
     reader.onerror = () => {
       setError('Could not read the selected image file.');

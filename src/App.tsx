@@ -41,6 +41,7 @@ import {
   todayISO,
 } from './utils/finance';
 import { generateFullDatabasePdf } from './utils/pdfReport';
+import { clearStoredBiometricCredential } from './utils/biometric';
 
 const BACKUP_SETTINGS_KEY = 'sks_backup_settings_v1';
 
@@ -91,7 +92,14 @@ function blobToBase64(blob: Blob): Promise<string> {
 }
 
 function KeshriSyntheticsWorkspace() {
-  const { state, commitState, importState, storageInfo, requestPersist } = useStoreData();
+  const {
+    state,
+    commitState,
+    importState,
+    eraseAllData,
+    storageInfo,
+    requestPersist,
+  } = useStoreData();
   const isOnline = useOnlineStatus();
   const [activeView, setActiveView] = useState<AppView>('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -922,6 +930,18 @@ function KeshriSyntheticsWorkspace() {
               onDownloadPdfNow={handleDownloadPdfNow}
               onImportState={importState}
               onRequestPersist={requestPersist}
+              onEraseAllData={async () => {
+                clearStoredBiometricCredential();
+                await eraseAllData([BACKUP_SETTINGS_KEY]);
+                setMessages([]);
+                setErrorMessage(null);
+                setStatusMessage('');
+                setBackupSettings({
+                  ...DEFAULT_BACKUP_SETTINGS,
+                  lastBackupAt: new Date().toISOString(),
+                });
+                showToast('All shop data has been permanently erased from this device.');
+              }}
               onNotify={showToast}
               stats={{
                 transactions: state.transactions.length,

@@ -6,6 +6,13 @@ const STORE_NAME = 'app_state';
 const STATE_KEY = 'primary_store_state';
 const LEGACY_LOCAL_STORAGE_KEY = 'sks_store_state_v1';
 
+export const EMPTY_STORE_STATE: StoreState = {
+  transactions: [],
+  inventory: [],
+  khata: [],
+  sheets: [],
+};
+
 export interface StorageInfo {
   engine: 'IndexedDB' | 'LocalStorage';
   persisted: boolean;
@@ -148,6 +155,52 @@ export async function saveOnDeviceState(state: StoreState): Promise<void> {
   } catch {
     // Fallback mirror in localStorage already attempted
   }
+}
+
+/**
+ * Erases all shop records stored on this device and persists an empty state
+ * so reloading the app keeps it clean instead of re-loading sample data.
+ */
+export async function eraseAllOnDeviceData(
+  extraLocalStorageKeys: string[] = []
+): Promise<StoreState> {
+  const empty: StoreState = {
+    transactions: [],
+    inventory: [],
+    khata: [],
+    sheets: [],
+  };
+
+  try {
+    for (const key of extraLocalStorageKeys) {
+      window.localStorage.removeItem(key);
+    }
+    window.localStorage.setItem(LEGACY_LOCAL_STORAGE_KEY, JSON.stringify(empty));
+  } catch {
+    // Ignore storage removal errors in restricted environments
+  }
+
+  if (!isIndexedDbSupported()) return empty;
+
+  try {
+    const db = await openDatabase();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      const clearReq = store.clear();
+      clearReq.onerror = () => reject(clearReq.error);
+      clearReq.onsuccess = () => {
+        const putReq = store.put(empty, STATE_KEY);
+        putReq.onsuccess = () => resolve();
+        putReq.onerror = () => reject(putReq.error);
+      };
+    });
+    db.close();
+  } catch {
+    // Empty state already persisted to localStorage fallback
+  }
+
+  return empty;
 }
 
 /**

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { SEED_STORE_STATE } from '../data/seedData';
 import type { StoreState } from '../types/store';
 import {
+  eraseAllOnDeviceData,
   getOnDeviceStorageInfo,
   loadOnDeviceState,
   readLegacyLocalStorage,
@@ -81,11 +82,21 @@ export function useStoreData() {
     return granted;
   }, [refreshStorageInfo]);
 
+  const eraseAllData = useCallback(
+    async (extraLocalStorageKeys: string[] = []) => {
+      const empty = await eraseAllOnDeviceData(extraLocalStorageKeys);
+      setState(empty);
+      await refreshStorageInfo();
+    },
+    [refreshStorageInfo]
+  );
+
   return {
     state,
     commitState,
     importState,
     resetToDemoData,
+    eraseAllData,
     hydrated,
     storageInfo,
     requestPersist,
