@@ -1,0 +1,200 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Hardened Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidWorkspace(data, userId) {
+      return data.keys().hasAll(['ownerId', 'storeName', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'storeName', 'updatedAt'])
+        && data.ownerId == userId
+        && data.storeName is string && data.storeName.size() > 0 && data.storeName.size() <= 120
+        && data.updatedAt is string && data.updatedAt.size() <= 40;
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'date', 'type', 'category', 'itemName',
+          'quantity', 'unit', 'unitPrice', 'gstRate', 'amount',
+          'paymentMode', 'partyName', 'source', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'id', 'date', 'type', 'category', 'itemName', 'company',
+          'quantity', 'unit', 'unitPrice', 'costPrice', 'gstRate', 'amount',
+          'paymentMode', 'partyName', 'customerAddress', 'customerPhone',
+          'invoiceNo', 'notes', 'source', 'language', 'createdAt'
+        ])
+        && data.ownerId == userId
+        && isValidId(data.id)
+        && data.date is string && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.type in ['sale', 'purchase', 'shop_expense', 'personal_expense', 'udhar_payment']
+        && data.category is string && data.category.size() > 0 && data.category.size() <= 40
+        && data.itemName is string && data.itemName.size() > 0 && data.itemName.size() <= 160
+        && (!('company' in data) || (data.company is string && data.company.size() <= 120))
+        && data.quantity is number && data.quantity > 0 && data.quantity <= 100000
+        && data.unit in ['pcs', 'metres', 'sets']
+        && data.unitPrice is number && data.unitPrice >= 0
+        && (!('costPrice' in data) || (data.costPrice is number && data.costPrice >= 0))
+        && data.gstRate is number && data.gstRate >= 0 && data.gstRate <= 28
+        && data.amount is number && data.amount >= 0
+        && data.paymentMode in ['cash', 'upi', 'bank', 'card', 'credit']
+        && data.partyName is string && data.partyName.size() <= 120
+        && (!('customerAddress' in data) || (data.customerAddress is string && data.customerAddress.size() <= 240))
+        && (!('customerPhone' in data) || (data.customerPhone is string && data.customerPhone.size() <= 32))
+        && (!('invoiceNo' in data) || (data.invoiceNo is string && data.invoiceNo.size() <= 40))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 500))
+        && data.source in ['voice', 'manual', 'bill_scan']
+        && (!('language' in data) || data.language in ['hi', 'en', 'hinglish'])
+        && data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    function isValidInventoryItem(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'sku', 'name', 'category', 'subType',
+          'unit', 'quantity', 'reorderLevel', 'costPrice', 'sellingPrice',
+          'supplier', 'shelfLocation', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'id', 'sku', 'name', 'company', 'category', 'subType',
+          'unit', 'quantity', 'reorderLevel', 'costPrice', 'sellingPrice',
+          'supplier', 'shelfLocation', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidId(data.id)
+        && data.sku is string && data.sku.size() > 0 && data.sku.size() <= 40
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 160
+        && (!('company' in data) || (data.company is string && data.company.size() <= 120))
+        && data.category is string && data.category.size() > 0 && data.category.size() <= 40
+        && data.subType is string && data.subType.size() <= 60
+        && data.unit in ['pcs', 'metres', 'sets']
+        && data.quantity is number && data.quantity >= 0
+        && data.reorderLevel is number && data.reorderLevel >= 0
+        && data.costPrice is number && data.costPrice >= 0
+        && data.sellingPrice is number && data.sellingPrice >= 0
+        && data.supplier is string && data.supplier.size() <= 120
+        && data.shelfLocation is string && data.shelfLocation.size() <= 120
+        && data.updatedAt is string && data.updatedAt.size() <= 40;
+    }
+
+    function isValidKhataParty(data, userId) {
+      return data.keys().hasAll(['ownerId', 'id', 'name', 'role', 'phone', 'balance', 'lastActivityDate'])
+        && data.keys().hasOnly(['ownerId', 'id', 'name', 'role', 'phone', 'address', 'balance', 'lastActivityDate', 'notes'])
+        && data.ownerId == userId
+        && isValidId(data.id)
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && data.role in ['customer', 'supplier']
+        && data.phone is string && data.phone.size() <= 32
+        && (!('address' in data) || (data.address is string && data.address.size() <= 240))
+        && data.balance is number && data.balance >= 0
+        && data.lastActivityDate is string && data.lastActivityDate.size() <= 10
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 400));
+    }
+
+    function isValidSheet(data, userId) {
+      return data.keys().hasAll(['ownerId', 'id', 'title', 'description', 'columns', 'rows', 'createdByVoice', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'id', 'title', 'description', 'columns', 'rows', 'createdByVoice', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && isValidId(data.id)
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 140
+        && data.description is string && data.description.size() <= 400
+        && data.columns is list && data.columns.size() > 0 && data.columns.size() <= 20 && data.columns[0] is string
+        && data.rows is list && data.rows.size() <= 200
+        && data.createdByVoice is bool
+        && data.createdAt is string && data.createdAt.size() <= 40
+        && data.updatedAt is string && data.updatedAt.size() <= 40;
+    }
+
+    match /workspaces/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow create: if isVerified() && isOwner(userId) && isValidId(userId) && isValidWorkspace(incoming(), userId);
+      allow update: if isVerified() && isOwner(userId) && isValidId(userId) && isValidWorkspace(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['storeName', 'updatedAt']);
+
+      match /transactions/{txId} {
+        allow get: if isOwner(userId) && isValidId(txId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerified() && isOwner(userId) && isValidId(txId) && isValidTransaction(incoming(), userId);
+        allow update: if isVerified() && isOwner(userId) && isValidId(txId) && isValidTransaction(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'date', 'type', 'category', 'itemName', 'company', 'quantity', 'unit',
+            'unitPrice', 'costPrice', 'gstRate', 'amount', 'paymentMode',
+            'partyName', 'customerAddress', 'customerPhone', 'invoiceNo', 'notes'
+          ]);
+        allow delete: if isVerified() && isOwner(userId) && isValidId(txId);
+      }
+
+      match /inventory/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerified() && isOwner(userId) && isValidId(itemId) && isValidInventoryItem(incoming(), userId);
+        allow update: if isVerified() && isOwner(userId) && isValidId(itemId) && isValidInventoryItem(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'sku', 'name', 'company', 'category', 'subType', 'unit', 'quantity',
+            'reorderLevel', 'costPrice', 'sellingPrice', 'supplier',
+            'shelfLocation', 'updatedAt'
+          ]);
+        allow delete: if isVerified() && isOwner(userId) && isValidId(itemId);
+      }
+
+      match /khata/{partyId} {
+        allow get: if isOwner(userId) && isValidId(partyId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerified() && isOwner(userId) && isValidId(partyId) && isValidKhataParty(incoming(), userId);
+        allow update: if isVerified() && isOwner(userId) && isValidId(partyId) && isValidKhataParty(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'role', 'phone', 'address', 'balance', 'lastActivityDate', 'notes'
+          ]);
+        allow delete: if isVerified() && isOwner(userId) && isValidId(partyId);
+      }
+
+      match /sheets/{sheetId} {
+        allow get: if isOwner(userId) && isValidId(sheetId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerified() && isOwner(userId) && isValidId(sheetId) && isValidSheet(incoming(), userId);
+        allow update: if isVerified() && isOwner(userId) && isValidId(sheetId) && isValidSheet(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'description', 'columns', 'rows', 'updatedAt'
+          ]);
+        allow delete: if isVerified() && isOwner(userId) && isValidId(sheetId);
+      }
+    }
+  }
+}

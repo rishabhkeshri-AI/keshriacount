@@ -1,0 +1,137 @@
+{
+  "entities": {
+    "UserWorkspace": {
+      "title": "User Workspace",
+      "description": "Metadata document for each authenticated store owner account.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "storeName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "storeName", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction Record",
+      "description": "Business sales, wholesale purchases, shop expenses, personal expenses, or udhar payments.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "type": {
+          "type": "string",
+          "enum": ["sale", "purchase", "shop_expense", "personal_expense", "udhar_payment"]
+        },
+        "category": { "type": "string", "maxLength": 40 },
+        "itemName": { "type": "string", "maxLength": 160 },
+        "company": { "type": "string", "maxLength": 120 },
+        "quantity": { "type": "number" },
+        "unit": { "type": "string", "enum": ["pcs", "metres", "sets"] },
+        "unitPrice": { "type": "number" },
+        "costPrice": { "type": "number" },
+        "gstRate": { "type": "number" },
+        "amount": { "type": "number" },
+        "paymentMode": { "type": "string", "enum": ["cash", "upi", "bank", "card", "credit"] },
+        "partyName": { "type": "string", "maxLength": 120 },
+        "customerAddress": { "type": "string", "maxLength": 240 },
+        "customerPhone": { "type": "string", "maxLength": 32 },
+        "invoiceNo": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "source": { "type": "string", "enum": ["voice", "manual", "bill_scan"] },
+        "language": { "type": "string", "enum": ["hi", "en", "hinglish"] },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["ownerId", "id", "date", "type", "category", "itemName", "quantity", "unit", "unitPrice", "gstRate", "amount", "paymentMode", "partyName", "source", "createdAt"]
+    },
+    "InventoryItem": {
+      "title": "Inventory Item",
+      "description": "Cloth store stock SKU measured in pieces, sets, or metres.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sku": { "type": "string", "maxLength": 40 },
+        "name": { "type": "string", "maxLength": 160 },
+        "company": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 40 },
+        "subType": { "type": "string", "maxLength": 60 },
+        "unit": { "type": "string", "enum": ["pcs", "metres", "sets"] },
+        "quantity": { "type": "number" },
+        "reorderLevel": { "type": "number" },
+        "costPrice": { "type": "number" },
+        "sellingPrice": { "type": "number" },
+        "supplier": { "type": "string", "maxLength": 120 },
+        "shelfLocation": { "type": "string", "maxLength": 120 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["ownerId", "id", "sku", "name", "category", "unit", "quantity", "reorderLevel", "costPrice", "sellingPrice", "updatedAt"]
+    },
+    "KhataParty": {
+      "title": "Khata Party",
+      "description": "Customer credit or supplier payable ledger record.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["customer", "supplier"] },
+        "phone": { "type": "string", "maxLength": 32 },
+        "address": { "type": "string", "maxLength": 240 },
+        "balance": { "type": "number" },
+        "lastActivityDate": { "type": "string", "maxLength": 10 },
+        "notes": { "type": "string", "maxLength": 400 }
+      },
+      "required": ["ownerId", "id", "name", "role", "balance", "lastActivityDate"]
+    },
+    "CustomSheet": {
+      "title": "Custom Spreadsheet",
+      "description": "Voice-created or user-created spreadsheet grid.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 400 },
+        "columns": { "type": "array" },
+        "rows": { "type": "array" },
+        "createdByVoice": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["ownerId", "id", "title", "columns", "rows", "createdByVoice", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/workspaces/{userId}": {
+      "schema": { "$ref": "#/entities/UserWorkspace" },
+      "description": "Root workspace metadata owned by the signed-in user."
+    },
+    "/workspaces/{userId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Financial ledger records scoped to the owner's workspace."
+    },
+    "/workspaces/{userId}/inventory/{itemId}": {
+      "schema": { "$ref": "#/entities/InventoryItem" },
+      "description": "Cloth store inventory items scoped to the owner's workspace."
+    },
+    "/workspaces/{userId}/khata/{partyId}": {
+      "schema": { "$ref": "#/entities/KhataParty" },
+      "description": "Customer/supplier khata accounts scoped to the owner's workspace."
+    },
+    "/workspaces/{userId}/sheets/{sheetId}": {
+      "schema": { "$ref": "#/entities/CustomSheet" },
+      "description": "Voice-generated custom spreadsheets scoped to the owner's workspace."
+    }
+  }
+}

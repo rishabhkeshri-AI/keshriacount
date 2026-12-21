@@ -1,0 +1,6 @@
+{
+  "name": "Shree Keshri Synthetics — Voice Accounting",
+  "description": "Voice-first Hindi and English AI financial desk for Shree Keshri Synthetics. Manage cloth store sales, spreadsheets, Profit & Loss graphs, personal expenses, khata credit, and stock inventory by speaking.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
